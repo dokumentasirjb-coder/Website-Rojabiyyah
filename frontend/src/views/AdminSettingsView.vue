@@ -25,7 +25,10 @@ import {
   EyeOff,
   Lock,
   AlertCircle,
-  Info
+  Info,
+  Quote,
+  Plus,
+  Trash2
 } from 'lucide-vue-next'
 import SocialIcons from '@/components/SocialIcons.vue'
 
@@ -33,7 +36,7 @@ const settingsStore = useSettingsStore()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
 
-const activeTab = ref<'navbar' | 'theme' | 'banners' | 'hero' | 'footer' | 'social' | 'security'>('navbar')
+const activeTab = ref<'navbar' | 'theme' | 'banners' | 'hero' | 'quotes' | 'footer' | 'social' | 'security'>('navbar')
 const showToast = ref(false)
 
 const securityForm = reactive({
@@ -78,9 +81,35 @@ async function handleSaveSecurity() {
 
 const form = reactive({ ...settingsStore.settings })
 
+function syncFormFromStore() {
+  Object.assign(form, settingsStore.settings)
+  form.quotes_items_json = Array.isArray(settingsStore.settings.quotes_items_json)
+    ? settingsStore.settings.quotes_items_json.map((q) => ({ ...q }))
+    : []
+  if (typeof form.quotes_enabled !== 'boolean') form.quotes_enabled = true
+  if (!form.quotes_bg_color) form.quotes_bg_color = '#F59E0B'
+  if (!form.quotes_text_color) form.quotes_text_color = '#FFFFFF'
+}
+
+function addQuoteItem() {
+  if (!Array.isArray(form.quotes_items_json)) {
+    form.quotes_items_json = []
+  }
+  form.quotes_items_json.push({
+    id: `quote-${Date.now()}`,
+    text: '',
+    author: '',
+  })
+}
+
+function removeQuoteItem(index: number) {
+  if (!Array.isArray(form.quotes_items_json)) return
+  form.quotes_items_json.splice(index, 1)
+}
+
 onMounted(async () => {
   await settingsStore.fetchSettings()
-  Object.assign(form, settingsStore.settings)
+  syncFormFromStore()
   applyTheme(form)
 })
 
@@ -134,7 +163,7 @@ async function handleSave() {
   }
   const res = await settingsStore.updateSettings(payload)
   if (res.success) {
-    Object.assign(form, settingsStore.settings)
+    syncFormFromStore()
     showToast.value = true
     setTimeout(() => {
       showToast.value = false
@@ -148,7 +177,7 @@ async function handleReset() {
   if (await uiStore.askConfirm('Apakah Anda yakin ingin mengembalikan semua teks, tema warna, banner, konten tentang, footer, dan medsos ke pengaturan bawaan awal?', { title: 'Reset Pengaturan Standar', confirmText: 'Ya, Reset', variant: 'warning' })) {
     const res = await settingsStore.resetToDefault()
     if (res.success) {
-      Object.assign(form, settingsStore.settings)
+      syncFormFromStore()
       applyTheme(form)
       showToast.value = true
       setTimeout(() => {
@@ -275,6 +304,16 @@ async function handleReset() {
           >
             <Type class="w-4 h-4" />
             <span>Headline & Beranda</span>
+          </button>
+
+          <button
+            type="button"
+            @click="activeTab = 'quotes'"
+            class="w-full px-4 py-3 rounded-xl text-left text-xs font-semibold transition-all flex items-center gap-3 cursor-pointer"
+            :class="[activeTab === 'quotes' ? 'bg-[#008f8a] text-white shadow-sm font-bold' : 'text-slate-200 hover:bg-white/10 hover:text-white']"
+          >
+            <Quote class="w-4 h-4" />
+            <span>Quotes Beranda</span>
           </button>
 
 
@@ -1287,6 +1326,143 @@ async function handleReset() {
                   <Lock class="w-4 h-4" />
                   <span>Simpan Password Baru</span>
                 </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB QUOTES BERANDA -->
+          <div v-show="activeTab === 'quotes'" class="space-y-6">
+            <div class="border-b border-[#143d30] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                  <Quote class="w-5 h-5 text-amber-400" />
+                  <span>Pengaturan Seksi Quotes Beranda</span>
+                </h2>
+                <p class="text-xs text-slate-400 mt-1">
+                  Atur status tampil, warna latar belakang, warna teks, dan daftar kutipan yang bergeser otomatis di halaman Beranda.
+                </p>
+              </div>
+              <label class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#04120e] border border-[#143d30] cursor-pointer shrink-0">
+                <input
+                  v-model="form.quotes_enabled"
+                  type="checkbox"
+                  class="w-4 h-4 accent-[#008f8a] rounded cursor-pointer"
+                />
+                <span class="text-xs font-bold text-white">Tampilkan di Beranda</span>
+              </label>
+            </div>
+
+            <!-- Pengaturan Warna Quotes -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-4 rounded-2xl bg-[#04120e] border border-[#143d30] space-y-2">
+                <label class="block text-xs font-bold text-white">Warna Latar Belakang (Background)</label>
+                <div class="flex items-center gap-2.5">
+                  <input
+                    v-model="form.quotes_bg_color"
+                    type="color"
+                    class="w-10 h-10 rounded-lg border border-[#143d30] bg-transparent cursor-pointer shrink-0"
+                  />
+                  <input
+                    v-model="form.quotes_bg_color"
+                    type="text"
+                    placeholder="#F59E0B"
+                    class="flex-1 px-3 py-2 rounded-xl bg-[#071913] border border-[#143d30] text-xs font-mono text-white focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-[#04120e] border border-[#143d30] space-y-2">
+                <label class="block text-xs font-bold text-white">Warna Teks Quotes &amp; Tokoh</label>
+                <div class="flex items-center gap-2.5">
+                  <input
+                    v-model="form.quotes_text_color"
+                    type="color"
+                    class="w-10 h-10 rounded-lg border border-[#143d30] bg-transparent cursor-pointer shrink-0"
+                  />
+                  <input
+                    v-model="form.quotes_text_color"
+                    type="text"
+                    placeholder="#FFFFFF"
+                    class="flex-1 px-3 py-2 rounded-xl bg-[#071913] border border-[#143d30] text-xs font-mono text-white focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Preview Mini -->
+            <div
+              class="rounded-2xl p-6 text-center transition-colors border border-white/10"
+              :style="{ backgroundColor: form.quotes_bg_color || '#F59E0B', color: form.quotes_text_color || '#FFFFFF' }"
+            >
+              <span class="block text-[10px] font-bold uppercase tracking-[0.2em] opacity-85 mb-2">
+                Preview Quotes
+              </span>
+              <p class="text-sm sm:text-base font-serif font-semibold leading-relaxed max-w-2xl mx-auto">
+                &ldquo;{{ (form.quotes_items_json && form.quotes_items_json[0]?.text) || 'Contoh kutipan hikmah akan tampil di sini dengan warna pilihan Anda.' }}&rdquo;
+              </p>
+              <p class="mt-2 text-xs font-bold opacity-95">
+                &mdash; {{ (form.quotes_items_json && form.quotes_items_json[0]?.author) || 'Nama Tokoh / Sumber' }}
+              </p>
+            </div>
+
+            <!-- Daftar Item Kutipan -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                  Daftar Kutipan ({{ (form.quotes_items_json || []).length }})
+                </h3>
+                <button
+                  type="button"
+                  @click="addQuoteItem"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008f8a] hover:bg-[#007a75] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Plus class="w-3.5 h-3.5" />
+                  <span>Tambah Kutipan</span>
+                </button>
+              </div>
+
+              <div v-if="!form.quotes_items_json || form.quotes_items_json.length === 0" class="p-6 rounded-2xl border border-dashed border-[#143d30] text-center text-xs text-slate-400">
+                Belum ada kutipan ditambahkan. Klik "Tambah Kutipan" untuk membuat kutipan baru.
+              </div>
+
+              <div
+                v-for="(item, idx) in form.quotes_items_json"
+                :key="item.id || idx"
+                class="p-4 rounded-2xl bg-[#04120e] border border-[#143d30] space-y-3"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                    Kutipan #{{ idx + 1 }}
+                  </span>
+                  <button
+                    type="button"
+                    @click="removeQuoteItem(idx)"
+                    class="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400 hover:text-rose-300 cursor-pointer"
+                  >
+                    <Trash2 class="w-3.5 h-3.5" />
+                    <span>Hapus</span>
+                  </button>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-300 mb-1">Teks Kutipan / Quote</label>
+                  <textarea
+                    v-model="item.text"
+                    rows="2"
+                    placeholder="Tulis kutipan hikmah atau pesan..."
+                    class="w-full px-3.5 py-2 rounded-xl bg-[#071913] border border-[#143d30] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                  ></textarea>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nama Tokoh / Penulis / Sumber</label>
+                  <input
+                    v-model="item.author"
+                    type="text"
+                    placeholder="Contoh: KH. M. Jamaluddin Ahmad"
+                    class="w-full px-3.5 py-2 rounded-xl bg-[#071913] border border-[#143d30] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
               </div>
             </div>
           </div>

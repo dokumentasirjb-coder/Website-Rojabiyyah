@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { Newspaper, Eye, TrendingUp, User, X } from 'lucide-vue-next'
+import { Newspaper, Eye, TrendingUp, Search, Check, X, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { useNewsStore } from '@/stores/newsStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import type { Article } from '@/types'
@@ -13,6 +13,9 @@ const settingsStore = useSettingsStore()
 
 const activeCategory = ref<string>('semua')
 const activeTag = ref<string>((route.query.tag as string) || '')
+const searchKeyword = ref<string>('')
+const currentPage = ref<number>(1)
+const ITEMS_PER_PAGE = 6
 
 watch(
   () => route.query.tag,
@@ -20,6 +23,10 @@ watch(
     activeTag.value = typeof newTag === 'string' ? newTag : ''
   }
 )
+
+watch([activeCategory, activeTag, searchKeyword], () => {
+  currentPage.value = 1
+})
 
 onMounted(() => {
   newsStore.fetchCategories()
@@ -40,12 +47,27 @@ function selectTag(tag: string) {
   activeTag.value = activeTag.value.toLowerCase() === tag.toLowerCase() ? '' : tag
 }
 
+function selectCategory(cat: string) {
+  activeCategory.value = cat
+}
+
+function resetAllFilters() {
+  activeCategory.value = 'semua'
+  activeTag.value = ''
+  searchKeyword.value = ''
+  currentPage.value = 1
+}
+
+function getArticleViews(article: Article): number {
+  return Number((article as any).views ?? article.view_count ?? 0)
+}
+
 // Hanya tampilkan berita yang berstatus Terbit (published) di halaman publik
 const publishedArticles = computed(() => {
   return (newsStore.articles || []).filter((a) => a.status === 'published')
 })
 
-// 100% dinamis dari database (/api/v1/categories & artikel aktif) tanpa hardcoded
+// 100% dinamis dari database (/api/v1/categories & artikel aktif) tanpa angka jumlah
 const categoryOptions = computed(() => {
   const seen = new Map<string, string>()
   for (const cat of newsStore.categories || []) {
@@ -63,6 +85,19 @@ const categoryOptions = computed(() => {
   return Array.from(seen.values())
 })
 
+const allAvailableTags = computed(() => {
+  const seen = new Map<string, string>()
+  for (const article of publishedArticles.value) {
+    for (const tag of parseArticleTags(article)) {
+      const key = tag.toLowerCase()
+      if (!seen.has(key)) {
+        seen.set(key, tag)
+      }
+    }
+  }
+  return Array.from(seen.values()).slice(0, 18)
+})
+
 const filteredArticles = computed(() => {
   let list = publishedArticles.value
   if (activeCategory.value !== 'semua') {
@@ -77,14 +112,44 @@ const filteredArticles = computed(() => {
       parseArticleTags(a).some((t) => t.toLowerCase() === targetTag)
     )
   }
+  if (searchKeyword.value.trim()) {
+    const q = searchKeyword.value.trim().toLowerCase()
+    list = list.filter((a) => {
+      const title = (a.title || '').toLowerCase()
+      const excerpt = (a.excerpt || '').toLowerCase()
+      const cat = (a.category?.name || '').toLowerCase()
+      const tags = parseArticleTags(a).join(' ').toLowerCase()
+      return title.includes(q) || excerpt.includes(q) || cat.includes(q) || tags.includes(q)
+    })
+  }
   return list
+})
+
+const featuredArticle = computed<Article | null>(() => {
+  if (filteredArticles.value.length === 0) return null
+  if (currentPage.value > 1) return null
+  return filteredArticles.value.find((a) => a.is_featured) || filteredArticles.value[0]
+})
+
+const remainingArticles = computed(() => {
+  if (!featuredArticle.value) return filteredArticles.value
+  return filteredArticles.value.filter((a) => a.id !== featuredArticle.value?.id)
+})
+
+const totalPages = computed(() => {
+  return Math.max(1, Math.ceil(remainingArticles.value.length / ITEMS_PER_PAGE))
+})
+
+const paginatedArticles = computed(() => {
+  const start = (currentPage.value - 1) * ITEMS_PER_PAGE
+  return remainingArticles.value.slice(start, start + ITEMS_PER_PAGE)
 })
 
 const popularArticles = computed(() => {
   const list = [...publishedArticles.value]
   list.sort((a, b) => {
-    const viewsA = Number((a as any).views ?? a.view_count ?? 0)
-    const viewsB = Number((b as any).views ?? b.view_count ?? 0)
+    const viewsA = getArticleViews(a)
+    const viewsB = getArticleViews(b)
     if (viewsB !== viewsA) return viewsB - viewsA
     if (Boolean(b.is_featured) !== Boolean(a.is_featured)) {
       return b.is_featured ? 1 : -1
@@ -96,6 +161,11 @@ const popularArticles = computed(() => {
 
 function handleArticleClick(article: Article) {
   router.push('/artikel/' + article.slug)
+}
+
+function goToPage(page: number) {
+  if (page < 1 || page > totalPages.value) return
+  currentPage.value = page
 }
 </script>
 
@@ -132,13 +202,13 @@ function handleArticleClick(article: Article) {
       </div>
     </div>
 
-    <!-- Category Filter Bar -->
+    <!-- Category Filter Bar (Tanpa angka jumlah) -->
     <div class="border-b border-slate-100 bg-white sticky top-16 sm:top-20 z-30">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
         <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
           <button
             type="button"
-            @click="activeCategory = 'semua'"
+            @click="selectCategory('semua')"
             class="px-4 py-2 rounded-full font-semibold transition-colors shrink-0 cursor-pointer border"
             :class="[activeCategory === 'semua' ? 'bg-[#08253C] text-white border-[#08253C]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300']"
           >
@@ -149,7 +219,7 @@ function handleArticleClick(article: Article) {
             v-for="cat in categoryOptions"
             :key="cat"
             type="button"
-            @click="activeCategory = cat"
+            @click="selectCategory(cat)"
             class="px-4 py-2 rounded-full font-semibold transition-colors shrink-0 cursor-pointer border"
             :class="[activeCategory.toLowerCase() === cat.toLowerCase() ? 'bg-[#08253C] text-white border-[#08253C]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300']"
           >
@@ -159,7 +229,7 @@ function handleArticleClick(article: Article) {
       </div>
     </div>
 
-    <!-- News Grid & Sidebar Terpopuler -->
+    <!-- Portal Warta Layout: 8 Cols Main + 4 Cols Sidebar -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
       <div v-if="publishedArticles.length === 0" class="py-16 sm:py-24 text-center max-w-lg mx-auto">
         <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-emerald-50 text-[#008f8a] flex items-center justify-center border border-emerald-100 shadow-xs">
@@ -172,126 +242,269 @@ function handleArticleClick(article: Article) {
       </div>
 
       <div v-else class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
-        <!-- Main Column: Latest Filtered Articles (8 cols) -->
-        <div class="lg:col-span-8">
-          <div v-if="activeTag" class="mb-5 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#008f8a]/10 border border-[#008f8a]/25 text-xs">
-            <div class="flex items-center gap-2 text-slate-700">
-              <span class="font-bold uppercase tracking-wider text-[#008f8a]">Filter Tag:</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-white text-[#008f8a] font-semibold">#{{ activeTag }}</span>
+        <!-- Kolom Utama Kiri (8 kolom) -->
+        <div class="lg:col-span-8 space-y-8">
+          <!-- Indikator Filter Aktif -->
+          <div
+            v-if="activeTag || searchKeyword.trim() || activeCategory !== 'semua'"
+            class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#008f8a]/10 border border-[#008f8a]/25 text-xs"
+          >
+            <div class="flex flex-wrap items-center gap-2 text-slate-700">
+              <span class="font-bold uppercase tracking-wider text-[#008f8a]">Filter Aktif:</span>
+              <span v-if="activeCategory !== 'semua'" class="px-2.5 py-0.5 rounded-full bg-white text-slate-800 font-semibold border border-slate-200">
+                {{ activeCategory }}
+              </span>
+              <span v-if="activeTag" class="px-2.5 py-0.5 rounded-full bg-white text-[#008f8a] font-semibold border border-[#008f8a]/20">
+                #{{ activeTag }}
+              </span>
+              <span v-if="searchKeyword.trim()" class="px-2.5 py-0.5 rounded-full bg-white text-slate-700 font-semibold border border-slate-200">
+                "{{ searchKeyword.trim() }}"
+              </span>
             </div>
             <button
               type="button"
-              @click="activeTag = ''"
-              class="inline-flex items-center gap-1 text-slate-500 hover:text-slate-900 font-semibold cursor-pointer"
+              @click="resetAllFilters"
+              class="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900 font-semibold cursor-pointer"
             >
               <X class="w-3.5 h-3.5" />
-              <span>Hapus Filter</span>
+              <span>Reset Filter</span>
             </button>
           </div>
 
+          <!-- Empty Filter Result -->
           <div v-if="filteredArticles.length === 0" class="py-14 text-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-4">
             <p class="text-sm font-semibold text-slate-700">
-              Belum ada berita yang sesuai dengan filter yang dipilih.
+              Belum ada berita yang sesuai dengan filter atau pencarian yang dipilih.
             </p>
             <button
               type="button"
-              @click="activeCategory = 'semua'; activeTag = ''"
+              @click="resetAllFilters"
               class="mt-3 px-4 py-2 rounded-xl bg-[#08253C] text-white text-xs font-semibold cursor-pointer hover:opacity-90"
             >
               Tampilkan Semua Berita
             </button>
           </div>
 
-          <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8">
+          <template v-else>
+            <!-- Kartu Berita Utama (Featured / Berita Terbaru) -->
             <article
-              v-for="article in filteredArticles"
-              :key="article.id"
+              v-if="featuredArticle"
               v-reveal
-              @click="handleArticleClick(article)"
-              class="group flex flex-col justify-between cursor-pointer"
+              @click="handleArticleClick(featuredArticle)"
+              class="group relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-200 shadow-sm cursor-pointer min-h-[340px] sm:min-h-[430px] flex flex-col justify-end"
             >
-              <div>
-                <div class="relative aspect-[4/3] rounded-2xl overflow-hidden mb-4 bg-slate-100 border border-slate-100">
-                  <img
-                    v-if="article.cover_image || article.cover_image_url"
-                    :src="article.cover_image || article.cover_image_url || ''"
-                    :alt="article.title"
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <div v-else class="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#08253C]/10 to-emerald-50 text-[#08253C]/40">
-                    <Newspaper class="w-10 h-10" />
-                  </div>
-                </div>
+              <img
+                v-if="featuredArticle.cover_image || featuredArticle.cover_image_url"
+                :src="featuredArticle.cover_image || featuredArticle.cover_image_url || ''"
+                :alt="featuredArticle.title"
+                class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                loading="eager"
+                decoding="async"
+              />
+              <div
+                v-else
+                class="absolute inset-0 bg-gradient-to-br from-[#08253C] via-[#0b3a4a] to-[#008f8a] flex items-center justify-center text-white/15"
+              >
+                <Newspaper class="w-24 h-24" />
+              </div>
 
-                <div class="flex items-center justify-between text-xs mb-2">
-                  <div class="flex items-center gap-2">
-                    <span class="text-[#008f8a] font-bold tracking-wider uppercase text-[11px]">
-                      {{ article.category?.name || 'LIPUTAN' }}
-                    </span>
-                    <span class="text-slate-400 text-xs font-light">
-                      {{ article.published_at_formatted || article.created_at_formatted || '' }}
-                    </span>
-                  </div>
-                  <span class="inline-flex items-center gap-1 text-slate-400 text-[11px]">
-                    <Eye class="w-3.5 h-3.5" />
-                    <span>{{ (article as any).views ?? article.view_count ?? 0 }}</span>
+              <!-- Gradient Overlay untuk Kontras Teks -->
+              <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/65 to-slate-950/15"></div>
+
+              <div class="relative z-10 p-6 sm:p-8 lg:p-10 space-y-3 sm:space-y-4">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="inline-flex items-center px-3 py-1 rounded-full bg-[#008f8a] text-white text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-xs">
+                    BERITA TERBARU
+                  </span>
+                  <span class="inline-flex items-center px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-white text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider border border-white/20">
+                    {{ featuredArticle.category?.name || 'LIPUTAN' }}
+                  </span>
+                  <span
+                    v-if="featuredArticle.published_at_formatted || featuredArticle.created_at_formatted"
+                    class="text-xs text-slate-200 font-medium"
+                  >
+                    {{ featuredArticle.published_at_formatted || featuredArticle.created_at_formatted }}
                   </span>
                 </div>
 
-                <h2 class="text-base sm:text-lg font-bold text-slate-900 group-hover:text-[#008f8a] line-clamp-2 leading-snug mb-2 transition-colors">
-                  {{ article.title }}
+                <h2 class="text-xl sm:text-3xl lg:text-[32px] font-bold text-white leading-tight group-hover:text-emerald-200 transition-colors line-clamp-3">
+                  {{ featuredArticle.title }}
                 </h2>
 
-                <p class="text-xs sm:text-[13px] text-slate-500 line-clamp-3 font-normal leading-relaxed">
-                  {{ article.excerpt }}
+                <p v-if="featuredArticle.excerpt" class="text-xs sm:text-sm text-slate-200/90 line-clamp-2 max-w-2xl leading-relaxed">
+                  {{ featuredArticle.excerpt }}
                 </p>
 
-                <!-- Clickable Tag Pills -->
-                <div v-if="parseArticleTags(article).length > 0" class="mt-3 flex flex-wrap items-center gap-1.5" @click.stop>
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-0.5">TAG:</span>
-                  <button
-                    v-for="tag in parseArticleTags(article)"
-                    :key="tag"
-                    type="button"
-                    @click="selectTag(tag)"
-                    class="px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer"
-                    :class="[
-                      activeTag.toLowerCase() === tag.toLowerCase()
-                        ? 'bg-[#008f8a] text-white'
-                        : 'bg-[#008f8a]/10 text-[#008f8a] hover:bg-[#008f8a]/20'
-                    ]"
-                  >
-                    #{{ tag }}
-                  </button>
-                </div>
-
-                <div class="mt-3 pt-3 border-t border-slate-100 flex items-center gap-2 text-[11px] text-slate-500">
-                  <User class="w-3.5 h-3.5 text-[#008f8a] shrink-0" />
-                  <span class="font-semibold text-slate-700 truncate">
-                    {{ article.author_name || article.author?.name || 'Admin Redaksi' }}
+                <div class="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 text-xs text-slate-200">
+                  <span class="inline-flex items-center gap-1.5 font-medium">
+                    <Eye class="w-4 h-4 text-emerald-300" />
+                    <span>{{ getArticleViews(featuredArticle) }} Dilihat</span>
                   </span>
-                  <span v-if="article.author_role || article.author?.role" class="text-slate-400 truncate">
-                    • {{ article.author_role || article.author?.role }}
+                  <span class="inline-flex items-center gap-1.5 font-bold text-white group-hover:text-emerald-300 transition-colors">
+                    <span>Baca Selengkapnya</span>
+                    <span aria-hidden="true" class="group-hover:translate-x-1 transition-transform">→</span>
                   </span>
                 </div>
               </div>
             </article>
-          </div>
+
+            <!-- Sub-judul & Daftar Kartu Artikel Horizontal -->
+            <div v-if="remainingArticles.length > 0" class="space-y-5">
+              <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                <h3 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+                  Warta &amp; Liputan Terkini
+                </h3>
+                <span class="text-xs font-semibold text-slate-500">
+                  {{ filteredArticles.length }} Artikel
+                </span>
+              </div>
+
+              <div class="space-y-4">
+                <article
+                  v-for="article in paginatedArticles"
+                  :key="article.id"
+                  v-reveal
+                  @click="handleArticleClick(article)"
+                  class="group rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 flex flex-col sm:flex-row gap-4 sm:gap-5 hover:border-[#008f8a]/40 hover:shadow-md transition-all cursor-pointer"
+                >
+                  <!-- Thumbnail Persegi Membulat di Kiri dengan Badge Kategori di Pojok Gambar -->
+                  <div class="relative w-full sm:w-48 md:w-52 aspect-[16/10] sm:aspect-square rounded-xl overflow-hidden bg-slate-100 shrink-0 border border-slate-100">
+                    <img
+                      v-if="article.cover_image || article.cover_image_url"
+                      :src="article.cover_image || article.cover_image_url || ''"
+                      :alt="article.title"
+                      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <div v-else class="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#08253C]/10 to-emerald-50 text-[#08253C]/40">
+                      <Newspaper class="w-8 h-8" />
+                    </div>
+
+                    <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#08253C]/85 backdrop-blur-xs text-white text-[10px] font-bold uppercase tracking-wider shadow-xs">
+                      {{ article.category?.name || 'LIPUTAN' }}
+                    </span>
+                  </div>
+
+                  <!-- Konten Artikel di Kanan -->
+                  <div class="flex-1 min-w-0 flex flex-col justify-between gap-3">
+                    <div class="space-y-2">
+                      <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                        <span class="font-medium">
+                          {{ article.published_at_formatted || article.created_at_formatted || '' }}
+                        </span>
+                        <span v-if="article.author_name || article.author?.name" class="text-slate-300">•</span>
+                        <span v-if="article.author_name || article.author?.name" class="font-semibold text-slate-600 truncate">
+                          {{ article.author_name || article.author?.name }}
+                        </span>
+                      </div>
+
+                      <h4 class="text-base sm:text-lg font-bold text-slate-900 group-hover:text-[#008f8a] line-clamp-2 leading-snug transition-colors">
+                        {{ article.title }}
+                      </h4>
+
+                      <p class="text-xs sm:text-[13px] text-slate-500 line-clamp-2 leading-relaxed">
+                        {{ article.excerpt }}
+                      </p>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
+                      <span class="inline-flex items-center gap-1.5 text-slate-500 font-medium">
+                        <Eye class="w-3.5 h-3.5 text-slate-400" />
+                        <span>{{ getArticleViews(article) }} Dilihat</span>
+                      </span>
+
+                      <span class="inline-flex items-center gap-1 font-bold text-[#008f8a] group-hover:translate-x-0.5 transition-transform">
+                        <span>Baca Berita</span>
+                        <span aria-hidden="true">→</span>
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              </div>
+
+              <!-- Pagination -->
+              <div v-if="totalPages > 1" class="pt-4 flex items-center justify-center gap-1.5">
+                <button
+                  type="button"
+                  :disabled="currentPage === 1"
+                  @click="goToPage(currentPage - 1)"
+                  class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ChevronLeft class="w-4 h-4" />
+                  <span class="hidden sm:inline">Sebelumnya</span>
+                </button>
+
+                <button
+                  v-for="page in totalPages"
+                  :key="page"
+                  type="button"
+                  @click="goToPage(page)"
+                  class="w-9 h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer border"
+                  :class="[
+                    currentPage === page
+                      ? 'bg-[#08253C] text-white border-[#08253C]'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  ]"
+                >
+                  {{ page }}
+                </button>
+
+                <button
+                  type="button"
+                  :disabled="currentPage === totalPages"
+                  @click="goToPage(currentPage + 1)"
+                  class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <span class="hidden sm:inline">Berikutnya</span>
+                  <ChevronRight class="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </template>
         </div>
 
-        <!-- Sidebar: Berita Terpopuler (4 cols) -->
-        <aside class="lg:col-span-4 lg:sticky lg:top-24 self-start">
-          <div class="rounded-2xl border border-slate-200/90 bg-[#fbfbfa] p-5 sm:p-6">
-            <div class="flex items-center gap-2 pb-4 mb-4 border-b border-slate-200/80">
-              <div class="w-8 h-8 rounded-lg bg-[#08253C] text-[#d4af37] flex items-center justify-center shrink-0">
-                <TrendingUp class="w-4 h-4" />
+        <!-- Kolom Sidebar Kanan (4 kolom) -->
+        <aside class="lg:col-span-4 space-y-6 lg:sticky lg:top-24 self-start">
+          <!-- Widget 1: CARI WARTA & BERITA -->
+          <div class="rounded-2xl border border-slate-200/90 bg-[#fbfbfa] p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">
+              CARI WARTA &amp; BERITA
+            </h3>
+            <div class="relative">
+              <Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                v-model="searchKeyword"
+                type="text"
+                placeholder="Ketik kata kunci berita..."
+                class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#008f8a] transition-colors"
+              />
+              <button
+                v-if="searchKeyword"
+                type="button"
+                @click="searchKeyword = ''"
+                aria-label="Hapus pencarian"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer p-1"
+              >
+                <X class="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <!-- Widget 2: WARTA TERPOPULER -->
+          <div class="rounded-2xl border border-slate-200/90 bg-[#fbfbfa] p-5">
+            <div class="flex items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-200/80">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-[#08253C] text-[#d4af37] flex items-center justify-center shrink-0">
+                  <TrendingUp class="w-3.5 h-3.5" />
+                </div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">
+                  WARTA TERPOPULER
+                </h3>
               </div>
-              <div>
-                <h3 class="text-sm font-bold text-slate-900 tracking-tight">Berita Terpopuler</h3>
-                <p class="text-[11px] text-slate-500">Artikel paling banyak dibaca</p>
-              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase tracking-wider">
+                Trending
+              </span>
             </div>
 
             <div class="divide-y divide-slate-200/70">
@@ -302,7 +515,7 @@ function handleArticleClick(article: Article) {
                 @click="handleArticleClick(pop)"
                 class="w-full text-left py-3.5 first:pt-0 last:pb-0 flex items-start gap-3 group cursor-pointer"
               >
-                <span class="text-lg font-extrabold text-slate-300 group-hover:text-[#008f8a] transition-colors leading-none pt-0.5 w-6 shrink-0 tabular-nums">
+                <span class="text-xl font-extrabold text-slate-300 group-hover:text-[#008f8a] transition-colors leading-none pt-0.5 w-7 shrink-0 tabular-nums">
                   {{ String(idx + 1).padStart(2, '0') }}
                 </span>
 
@@ -320,17 +533,76 @@ function handleArticleClick(article: Article) {
                   </div>
                 </div>
 
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#008f8a] mb-1">
-                    <span class="truncate">{{ pop.category?.name || 'LIPUTAN' }}</span>
-                    <span v-if="pop.published_at_formatted || pop.created_at_formatted" class="text-slate-400 font-normal normal-case shrink-0">
-                      • {{ pop.published_at_formatted || pop.created_at_formatted }}
-                    </span>
-                  </div>
+                <div class="min-w-0 flex-1 space-y-1">
                   <h4 class="text-xs sm:text-[13px] font-bold text-slate-800 group-hover:text-[#008f8a] line-clamp-2 leading-snug transition-colors">
                     {{ pop.title }}
                   </h4>
+                  <div class="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                    <Eye class="w-3 h-3 text-slate-400" />
+                    <span>{{ getArticleViews(pop) }} Dilihat</span>
+                  </div>
                 </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Widget 3: KATEGORI WARTA -->
+          <div class="rounded-2xl border border-slate-200/90 bg-[#fbfbfa] p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 pb-3 mb-3 border-b border-slate-200/80">
+              KATEGORI WARTA
+            </h3>
+            <div class="space-y-1.5">
+              <button
+                type="button"
+                @click="selectCategory('semua')"
+                class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer"
+                :class="[
+                  activeCategory === 'semua'
+                    ? 'bg-[#08253C] text-white'
+                    : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200/70'
+                ]"
+              >
+                <span>Semua Kategori</span>
+                <Check v-if="activeCategory === 'semua'" class="w-3.5 h-3.5 shrink-0" />
+              </button>
+
+              <button
+                v-for="cat in categoryOptions"
+                :key="'sidebar-' + cat"
+                type="button"
+                @click="selectCategory(cat)"
+                class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer"
+                :class="[
+                  activeCategory.toLowerCase() === cat.toLowerCase()
+                    ? 'bg-[#08253C] text-white'
+                    : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200/70'
+                ]"
+              >
+                <span class="truncate">{{ cat }}</span>
+                <Check v-if="activeCategory.toLowerCase() === cat.toLowerCase()" class="w-3.5 h-3.5 shrink-0" />
+              </button>
+            </div>
+          </div>
+
+          <!-- Widget 4: TOPIK POPULER / TAGS -->
+          <div v-if="allAvailableTags.length > 0" class="rounded-2xl border border-slate-200/90 bg-[#fbfbfa] p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 pb-3 mb-3 border-b border-slate-200/80">
+              TOPIK POPULER / TAGS
+            </h3>
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="tag in allAvailableTags"
+                :key="'tag-widget-' + tag"
+                type="button"
+                @click="selectTag(tag)"
+                class="px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer border"
+                :class="[
+                  activeTag.toLowerCase() === tag.toLowerCase()
+                    ? 'bg-[#008f8a] text-white border-[#008f8a]'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-[#008f8a]/40 hover:text-[#008f8a]'
+                ]"
+              >
+                #{{ tag }}
               </button>
             </div>
           </div>

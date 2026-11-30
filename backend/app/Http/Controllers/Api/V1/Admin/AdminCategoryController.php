@@ -44,6 +44,13 @@ class AdminCategoryController extends Controller
             ]
         );
 
+        if (! $category->is_active) {
+            $category->update([
+                'name'      => $name,
+                'is_active' => true,
+            ]);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Kategori berhasil ditambahkan.',

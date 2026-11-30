@@ -112,6 +112,13 @@ class SiteSettingController extends Controller
             'countdown_live_text' => 'nullable|string|max:255',
             'parking_zones_json' => 'nullable|array',
             'site_favicon_url' => 'nullable|string',
+            'quotes_enabled' => 'nullable|boolean',
+            'quotes_bg_color' => 'nullable|string|max:30',
+            'quotes_text_color' => 'nullable|string|max:30',
+            'quotes_items_json' => 'nullable|array',
+            'quotes_items_json.*.id' => 'nullable|string|max:100',
+            'quotes_items_json.*.text' => 'nullable|string',
+            'quotes_items_json.*.author' => 'nullable|string|max:255',
         ]);
 
         $validated = $this->mediaService->convertBase64Fields($validated);
@@ -150,6 +157,21 @@ class SiteSettingController extends Controller
             unset($validated['parking_zones_json']);
         }
 
+        $quoteKeys = ['quotes_enabled', 'quotes_bg_color', 'quotes_text_color', 'quotes_items_json'];
+        $existingQuotes = is_array($infoData['_quotes'] ?? null) ? $infoData['_quotes'] : [];
+        $quotesUpdated = false;
+        foreach ($quoteKeys as $qk) {
+            if (array_key_exists($qk, $validated)) {
+                $existingQuotes[$qk] = $validated[$qk];
+                unset($validated[$qk]);
+                $quotesUpdated = true;
+            }
+        }
+        if ($quotesUpdated) {
+            $infoData['_quotes'] = $existingQuotes;
+            $validated['informasi_data_json'] = $infoData;
+        }
+
         $settings->update($validated);
         $settings = $this->mediaService->normalizeStoredBase64Images($settings->fresh() ?? $settings);
 
@@ -181,6 +203,25 @@ class SiteSettingController extends Controller
         $arr['countdown_live_text'] = $cd['countdown_live_text'] ?? 'ACARA SEDANG BERLANGSUNG';
         $arr['parking_zones_json'] = is_array($info['_parking_zones'] ?? null) ? $info['_parking_zones'] : null;
         $arr['site_favicon_url'] = $info['_site_favicon_url'] ?? ($settings->favicon_url ?: '/favicon-96x96.png');
+
+        $quotes = is_array($info['_quotes'] ?? null) ? $info['_quotes'] : [];
+        $arr['quotes_enabled'] = array_key_exists('quotes_enabled', $quotes) ? (bool) $quotes['quotes_enabled'] : true;
+        $arr['quotes_bg_color'] = $quotes['quotes_bg_color'] ?? '#F59E0B';
+        $arr['quotes_text_color'] = $quotes['quotes_text_color'] ?? '#FFFFFF';
+        $arr['quotes_items_json'] = array_key_exists('quotes_items_json', $quotes) && is_array($quotes['quotes_items_json'])
+            ? $quotes['quotes_items_json']
+            : [
+                [
+                    'id' => 'quote-1',
+                    'text' => 'Siapa yang memuliakan ulama dan menjaga tradisi pesantren, sejatinya ia sedang merawat cahaya ilmu bagi generasi yang akan datang.',
+                    'author' => 'Kalam Hikmah Pesantren Al-Muhibbin',
+                ],
+                [
+                    'id' => 'quote-2',
+                    'text' => 'Khidmah kepada majelis ilmu dan haul para masyayikh adalah jalan ketenangan hati serta keberkahan hidup di dunia dan akhirat.',
+                    'author' => 'Panitia Rojabiyyah & Haul Abah Ke-5',
+                ],
+            ];
 
         return $arr;
     }

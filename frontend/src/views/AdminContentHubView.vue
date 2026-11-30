@@ -1501,7 +1501,8 @@ async function deletePhotoItem(photo: GalleryPhotoItem) {
 onMounted(async () => {
   await Promise.all([
     settingsStore.fetchSettings(),
-    newsStore.fetchArticles()
+    newsStore.fetchArticles(),
+    newsStore.fetchCategories(),
   ])
   Object.assign(formSettings, settingsStore.settings)
   initSchedules()

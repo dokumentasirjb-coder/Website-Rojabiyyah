@@ -150,6 +150,12 @@ export interface ScheduleDay {
   items: ScheduleItem[]
 }
 
+export interface QuoteItem {
+  id: string
+  text: string
+  author: string
+}
+
 export interface SiteSettings {
   site_title: string
   site_subtitle: string
@@ -236,4 +242,8 @@ export interface SiteSettings {
   countdown_target?: string
   countdown_live_text?: string
   parking_zones_json?: any[]
+  quotes_enabled?: boolean
+  quotes_bg_color?: string
+  quotes_text_color?: string
+  quotes_items_json?: QuoteItem[]
 }

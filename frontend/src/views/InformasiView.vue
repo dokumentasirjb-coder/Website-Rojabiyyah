@@ -59,51 +59,10 @@ const PARKING_FILTER_TABS = [
 
 const parkingZones = computed<ParkingZonePoint[]>(() => {
   const customZones = (settingsStore.settings as any)?.parking_zones_json
-  if (Array.isArray(customZones) && customZones.length > 0) {
+  if (Array.isArray(customZones)) {
     return customZones
   }
-  return [
-    {
-      id: 'zone-r2-utara',
-      category: 'Parkir Roda 2',
-      title: 'Zona Parkir Sepeda Motor (Halaman Madrasah Utara)',
-      capacity: 'Kapasitas ± 800 Motor',
-      description: 'Akses masuk melalui Gerbang Utara Tambakberas, 150 meter berjalan kaki menuju Majelis Utama.',
-      maps_url: 'https://maps.google.com/?q=Pondok+Pesantren+Bahrul+Ulum+Tambakberas+Jombang',
-    },
-    {
-      id: 'zone-r2-barat',
-      category: 'Parkir Roda 2',
-      title: 'Zona Parkir Motor Area Barat Al-Muhibbin',
-      capacity: 'Kapasitas ± 500 Motor',
-      description: 'Diperuntukkan bagi jamaah dari arah barat/Ploso, dilengkapi petugas Banser pengatur lalu lintas.',
-      maps_url: 'https://maps.google.com/?q=Pondok+Pesantren+Bumi+Damai+Al-Muhibbin+Tambakberas',
-    },
-    {
-      id: 'zone-r4-lapangan',
-      category: 'Parkir Roda 4/Bus',
-      title: 'Sentral Parkir Mobil & Bus Rombongan (Lapangan Tambakberas)',
-      capacity: 'Kapasitas ± 60 Bus / 250 Mobil',
-      description: 'Area parkir utama rombongan luar kota dan mobil pribadi, tersedia jalur drop-off jamaah lansia.',
-      maps_url: 'https://maps.google.com/?q=Tambakberas+Jombang+Jawa+Timur',
-    },
-    {
-      id: 'zone-posko-kesehatan',
-      category: 'Posko Kesehatan & Keamanan',
-      title: 'Posko Medis Utama & Keamanan Terpadu',
-      capacity: 'Siaga 24 Jam • Ambulans & Tim Medis',
-      description: 'Terletak di sisi timur Ndalem Kasepuhan Al-Muhibbin untuk layanan pertolongan pertama dan informasi barang hilang.',
-      maps_url: 'https://maps.google.com/?q=Pondok+Pesantren+Bumi+Damai+Al-Muhibbin+Tambakberas',
-    },
-    {
-      id: 'zone-pintu-konsumsi',
-      category: 'Pintu Masuk & Konsumsi',
-      title: 'Gerbang Utama Jamaah & Dapur Umum Konsumsi',
-      capacity: 'Akses Putra & Putri Terpisah',
-      description: 'Titik penyambutan tamu, pembagian air minum/konsumsi jamaah, serta jalur terarah menuju area majelis.',
-      maps_url: 'https://maps.google.com/?q=Pondok+Pesantren+Bahrul+Ulum+Tambakberas+Jombang',
-    },
-  ]
+  return []
 })
 
 const filteredParkingZones = computed(() => {
@@ -654,7 +613,7 @@ onMounted(() => {
           </div>
 
           <!-- Denah Zona Parkir & Posko Layanan Jamaah -->
-          <div class="mt-12 pt-10 border-t border-slate-200/80">
+          <div v-if="parkingZones.length > 0" class="mt-12 pt-10 border-t border-slate-200/80">
             <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
               <div>
                 <span class="text-[11px] font-bold tracking-[0.2em] uppercase text-[#008f8a] block mb-1">
@@ -664,7 +623,7 @@ onMounted(() => {
                   Denah Zona Parkir &amp; Posko Layanan Jamaah
                 </h3>
                 <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                  Pilih kategori titik layanan di kawasan Pondok Pesantren Bahrul Ulum Tambakberas untuk melihat rute langsung.
+                  Pilih kategori titik layanan untuk melihat rute langsung menuju lokasi.
                 </p>
               </div>
             </div>

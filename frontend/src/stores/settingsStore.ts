@@ -81,6 +81,10 @@ export const EMPTY_SETTINGS: SiteSettings = {
   countdown_target: '',
   countdown_live_text: 'ACARA SEDANG BERLANGSUNG',
   parking_zones_json: [],
+  quotes_enabled: true,
+  quotes_bg_color: '#F59E0B',
+  quotes_text_color: '#FFFFFF',
+  quotes_items_json: [],
   agenda_schedules_json: [],
   gallery_items_json: [],
   gallery_albums_json: [],
@@ -275,6 +279,7 @@ function mergeSettings(serverData: Partial<SiteSettings>): SiteSettings {
   if (!Array.isArray(merged.gallery_albums_json)) merged.gallery_albums_json = []
   if (!Array.isArray(merged.about_structure_items_json)) merged.about_structure_items_json = []
   if (!Array.isArray(merged.about_history_paragraphs_json)) merged.about_history_paragraphs_json = []
+  if (!Array.isArray(merged.quotes_items_json)) merged.quotes_items_json = []
   return merged
 }
 

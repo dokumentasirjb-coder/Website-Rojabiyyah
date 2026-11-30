@@ -7,6 +7,7 @@ import Navbar from '@/components/Navbar.vue'
 import BerandaSection from '@/views/sections/BerandaSection.vue'
 import TentangSection from '@/views/sections/TentangSection.vue'
 import AgendaSection from '@/views/sections/AgendaSection.vue'
+import QuotesSection from '@/views/sections/QuotesSection.vue'
 import BeritaSection from '@/views/sections/BeritaSection.vue'
 import Footer from '@/components/Footer.vue'
 
@@ -103,6 +104,9 @@ onUnmounted(() => {
       <section id="agenda" v-reveal class="scroll-mt-20">
         <AgendaSection />
       </section>
+
+      <!-- 3.5. Quotes Beranda (Auto-Scroll Full Width) -->
+      <QuotesSection v-reveal />
 
       <!-- 4. Berita -->
       <section id="berita" v-reveal class="scroll-mt-20">
