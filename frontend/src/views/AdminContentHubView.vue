@@ -595,6 +595,9 @@ async function handleAddNewsCategory() {
   isManagingCategory.value = false
   if (res.success) {
     newNewsCategoryInput.value = ''
+    if (newsMode.value === 'form') {
+      articleForm.categoryName = name
+    }
     toastMessage.value = res.message || `Kategori "${name}" berhasil ditambahkan!`
     showToast.value = true
     setTimeout(() => { showToast.value = false }, 3500)
@@ -609,6 +612,9 @@ async function handleDeleteNewsCategory(cat: { id: number; name: string }) {
   }
   const res = await newsStore.deleteCategory(cat.id)
   if (res.success) {
+    if (articleForm.categoryName.toLowerCase() === cat.name.toLowerCase()) {
+      articleForm.categoryName = newsStore.categories[0]?.name || ''
+    }
     toastMessage.value = res.message || `Kategori "${cat.name}" berhasil dihapus!`
     showToast.value = true
     setTimeout(() => { showToast.value = false }, 3500)
@@ -957,7 +963,7 @@ function openAddArticle() {
   articleForm.content = ''
   articleForm.mediaMap = {}
   articleForm.activeEditorTab = 'write'
-  articleForm.categoryName = 'LIPUTAN'
+  articleForm.categoryName = newsStore.categories[0]?.name || ''
   articleForm.tags = 'Muktamar, Nahdlatul Ulama'
   articleForm.metaTitle = ''
   articleForm.metaDescription = ''
@@ -978,7 +984,7 @@ function openEditArticle(art: Article) {
   articleForm.content = art.content || ''
   articleForm.mediaMap = art.mediaMap ? { ...art.mediaMap } : {}
   articleForm.activeEditorTab = 'write'
-  articleForm.categoryName = art.category?.name || 'LIPUTAN'
+  articleForm.categoryName = art.category?.name || newsStore.categories[0]?.name || ''
   articleForm.tags = Array.isArray(art.tags) ? art.tags.join(', ') : (art.tags || 'Muktamar, Nahdlatul Ulama')
   articleForm.metaTitle = art.metaTitle || art.title || ''
   articleForm.metaDescription = art.metaDescription || art.excerpt || ''
@@ -1029,7 +1035,7 @@ async function handleSaveArticle(targetStatus?: 'published' | 'draft') {
     ? articleForm.cover_image.trim()
     : 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80'
 
-  const rawCatName = (articleForm.categoryName || 'LIPUTAN').trim()
+  const rawCatName = (articleForm.categoryName || newsStore.categories[0]?.name || '').trim()
   const matchedCat = newsStore.categories.find(
     (c) => c.name.toLowerCase() === rawCatName.toLowerCase()
   )
@@ -2926,20 +2932,70 @@ async function saveSettings(tabLabel: string) {
             </h3>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-xs font-bold text-slate-300 mb-1.5">
-                  Kategori
-                </label>
-                <input
-                  v-model="articleForm.categoryName"
-                  type="text"
-                  list="admin-news-categories"
-                  placeholder="Contoh: Liputan / Pengumuman"
-                  class="w-full px-4 py-2.5 rounded-xl bg-[#071913] border border-[#143d30] text-xs text-white focus:outline-none focus:border-emerald-500"
-                />
-                <datalist id="admin-news-categories">
-                  <option v-for="cat in newsStore.categories" :key="cat.id" :value="cat.name" />
-                </datalist>
+              <div class="space-y-2.5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1.5">
+                    Kategori
+                  </label>
+                  <select
+                    v-model="articleForm.categoryName"
+                    class="w-full px-4 py-2.5 rounded-xl bg-[#071913] border border-[#143d30] text-xs text-white focus:outline-none focus:border-emerald-500"
+                  >
+                    <option v-if="newsStore.categories.length === 0" value="">
+                      Belum ada kategori (tambahkan di bawah)
+                    </option>
+                    <option
+                      v-for="cat in newsStore.categories"
+                      :key="cat.id"
+                      :value="cat.name"
+                    >
+                      {{ cat.name }}
+                    </option>
+                  </select>
+                </div>
+
+                <!-- Panel Kecil Kelola Kategori (Tambah & Hapus Manual) -->
+                <div class="rounded-xl bg-[#071913] border border-[#143d30] p-3 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                      Kelola Kategori
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <input
+                      v-model="newNewsCategoryInput"
+                      type="text"
+                      placeholder="Nama kategori baru..."
+                      @keyup.enter="handleAddNewsCategory"
+                      class="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-[#04120e] border border-[#143d30] text-xs text-white focus:outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      :disabled="isManagingCategory"
+                      @click="handleAddNewsCategory"
+                      class="px-3 py-1.5 rounded-lg bg-[#008f8a] hover:bg-[#007a75] text-white text-xs font-bold cursor-pointer shrink-0 disabled:opacity-50"
+                    >
+                      + Tambah
+                    </button>
+                  </div>
+                  <div v-if="newsStore.categories.length > 0" class="flex flex-wrap items-center gap-1.5">
+                    <span
+                      v-for="cat in newsStore.categories"
+                      :key="'form-cat-' + cat.id"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#04120e] border border-[#143d30] text-[11px] font-medium text-slate-200"
+                    >
+                      <span>{{ cat.name }}</span>
+                      <button
+                        type="button"
+                        @click="handleDeleteNewsCategory(cat)"
+                        class="text-slate-400 hover:text-rose-400 cursor-pointer leading-none font-bold"
+                        :title="`Hapus kategori ${cat.name}`"
+                      >
+                        &times;
+                      </button>
+                    </span>
+                  </div>
+                </div>
               </div>
 
               <div>
