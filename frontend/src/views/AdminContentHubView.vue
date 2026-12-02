@@ -4,6 +4,7 @@ import { useRouter, useRoute, RouterLink } from 'vue-router'
 import api from '@/lib/axios'
 import AdminLayout from '@/components/AdminLayout.vue'
 import ImageUploadInput from '@/components/ImageUploadInput.vue'
+import VisitorAnalyticsPanel from '@/components/VisitorAnalyticsPanel.vue'
 import { useSettingsStore, DEFAULT_SCHEDULE_DAYS, DEFAULT_GALLERY_ALBUMS, DEFAULT_ABOUT_STRUCTURE_ITEMS, DEFAULT_ABOUT_HISTORY_PARAGRAPHS } from '@/stores/settingsStore'
 import { useNewsStore } from '@/stores/newsStore'
 import { useTabarukanStore, type TabarukanItem, type SecretariatContact, type GuideInfoItem, type LocationPoint } from '@/stores/tabarukanStore'
@@ -1732,9 +1733,12 @@ async function saveSettings(tabLabel: string) {
       </div>
 
       <!-- ============================================================ -->
-      <!-- TAB 1: RINGKASAN (3-COL CARDS GRID MATCHING USER SCREENSHOT) -->
+      <!-- TAB 1: RINGKASAN (STATISTIK PENGUNJUNG + 3-COL CARDS GRID) -->
       <!-- ============================================================ -->
-      <div v-show="activeTab === 'ringkasan'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div v-show="activeTab === 'ringkasan'" class="space-y-8">
+        <VisitorAnalyticsPanel />
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         <!-- Card 1: Berita -->
         <div class="bg-[#0b211a] border border-[#143d30] rounded-2xl p-5 flex flex-col justify-between hover:border-emerald-600/40 transition-colors">
           <div>
@@ -1889,6 +1893,7 @@ async function saveSettings(tabLabel: string) {
             </RouterLink>
           </div>
         </div>
+        </div>
       </div>
 
       <!-- ============================================================ -->
@@ -1971,6 +1976,59 @@ async function saveSettings(tabLabel: string) {
               rows="2"
               class="w-full px-4 py-2.5 rounded-xl bg-[#071913] border border-[#143d30] text-xs text-white focus:outline-none focus:border-emerald-500"
             ></textarea>
+          </div>
+
+          <!-- Pengaturan Live Streaming Acara (Lite-Embed YouTube) -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-[#071913] border border-[#143d30] space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#143d30] pb-3.5">
+              <div>
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full" :class="formSettings.live_stream_enabled ? 'bg-rose-500 animate-pulse' : 'bg-slate-500'"></span>
+                  <span>Live Streaming Acara</span>
+                </h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">
+                  Tampilkan siaran langsung YouTube di halaman Beranda dengan teknik Lite-Embed super ringan.
+                </p>
+              </div>
+              <label class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#04120e] border border-[#143d30] cursor-pointer shrink-0">
+                <input
+                  v-model="formSettings.live_stream_enabled"
+                  type="checkbox"
+                  class="w-4 h-4 accent-[#008f8a] rounded cursor-pointer"
+                />
+                <span class="text-xs font-bold text-white">
+                  {{ formSettings.live_stream_enabled ? 'Aktif (Tampil di Beranda)' : 'Nonaktif' }}
+                </span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">
+                  URL / Link Live YouTube
+                </label>
+                <input
+                  v-model="formSettings.live_stream_url"
+                  type="url"
+                  placeholder="https://www.youtube.com/live/... atau https://youtu.be/..."
+                  class="w-full px-4 py-2.5 rounded-xl bg-[#04120e] border border-[#143d30] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                />
+                <p class="text-[10px] text-slate-400 mt-1">
+                  Mendukung format youtube.com/watch?v=..., youtu.be/..., dan youtube.com/live/...
+                </p>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">
+                  Judul &amp; Keterangan Singkat Siaran
+                </label>
+                <input
+                  v-model="formSettings.live_stream_title"
+                  type="text"
+                  placeholder="Siaran Langsung Peringatan Rojabiyyah & Haul Abah Ke-5"
+                  class="w-full px-4 py-2.5 rounded-xl bg-[#04120e] border border-[#143d30] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>

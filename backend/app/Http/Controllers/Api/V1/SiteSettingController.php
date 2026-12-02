@@ -119,6 +119,9 @@ class SiteSettingController extends Controller
             'quotes_items_json.*.id' => 'nullable|string|max:100',
             'quotes_items_json.*.text' => 'nullable|string',
             'quotes_items_json.*.author' => 'nullable|string|max:255',
+            'live_stream_enabled' => 'nullable|boolean',
+            'live_stream_url' => 'nullable|string|max:500',
+            'live_stream_title' => 'nullable|string|max:255',
         ]);
 
         $validated = $this->mediaService->convertBase64Fields($validated);
@@ -172,6 +175,21 @@ class SiteSettingController extends Controller
             $validated['informasi_data_json'] = $infoData;
         }
 
+        $liveKeys = ['live_stream_enabled', 'live_stream_url', 'live_stream_title'];
+        $existingLive = is_array($infoData['_live_stream'] ?? null) ? $infoData['_live_stream'] : [];
+        $liveUpdated = false;
+        foreach ($liveKeys as $lk) {
+            if (array_key_exists($lk, $validated)) {
+                $existingLive[$lk] = $validated[$lk];
+                unset($validated[$lk]);
+                $liveUpdated = true;
+            }
+        }
+        if ($liveUpdated) {
+            $infoData['_live_stream'] = $existingLive;
+            $validated['informasi_data_json'] = $infoData;
+        }
+
         $settings->update($validated);
         $settings = $this->mediaService->normalizeStoredBase64Images($settings->fresh() ?? $settings);
 
@@ -222,6 +240,11 @@ class SiteSettingController extends Controller
                     'author' => 'Panitia Rojabiyyah & Haul Abah Ke-5',
                 ],
             ];
+
+        $live = is_array($info['_live_stream'] ?? null) ? $info['_live_stream'] : [];
+        $arr['live_stream_enabled'] = array_key_exists('live_stream_enabled', $live) ? (bool) $live['live_stream_enabled'] : false;
+        $arr['live_stream_url'] = $live['live_stream_url'] ?? '';
+        $arr['live_stream_title'] = $live['live_stream_title'] ?? 'Siaran Langsung Peringatan Rojabiyyah & Haul Abah Ke-5';
 
         return $arr;
     }

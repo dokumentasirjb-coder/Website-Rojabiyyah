@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\HomeController;
 use App\Http\Controllers\Api\V1\SiteSettingController;
+use App\Http\Controllers\Api\V1\VisitorController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -31,6 +32,7 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
     Route::get('/announcements/{id}', [AnnouncementController::class, 'show'])->name('announcements.show');
     Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
     Route::get('/settings', [SiteSettingController::class, 'index'])->name('settings.index');
+    Route::post('/track-visit', [VisitorController::class, 'track'])->name('track-visit');
 
     // ============================================================
     // 2. AUTHENTICATION (Sanctum Bearer Token + Throttle Login)
@@ -62,6 +64,9 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::get('/admin/settings', [SiteSettingController::class, 'index'])->name('admin.settings.show');
         Route::post('/admin/settings', [SiteSettingController::class, 'update'])->name('admin.settings.update');
         Route::put('/admin/settings', [SiteSettingController::class, 'update']);
+
+        // Admin Statistik & Analitik Pengunjung
+        Route::get('/admin/visitor-stats', [VisitorController::class, 'stats'])->name('admin.visitor-stats');
     });
 });
 

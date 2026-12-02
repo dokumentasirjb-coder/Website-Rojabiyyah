@@ -143,4 +143,59 @@ router.beforeEach((to, _from, next) => {
   next()
 })
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+let lastTrackedPath = ''
+
+function trackPublicPageVisit(path: string) {
+  if (typeof window === 'undefined') return
+  if (path.startsWith('/admin') || path.startsWith('/panel-panitia') || path.startsWith('/login')) {
+    return
+  }
+
+  try {
+    if (localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token')) {
+      return
+    }
+    const now = new Date()
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    if (localStorage.getItem('visitor_tracked_date') === todayStr) {
+      return
+    }
+    if (lastTrackedPath === path) return
+    lastTrackedPath = path
+
+    const send = () => {
+      try {
+        localStorage.setItem('visitor_tracked_date', todayStr)
+        fetch(`${API_BASE_URL}/track-visit`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            path,
+            referrer: document.referrer || null,
+          }),
+          keepalive: true,
+        }).catch(() => {})
+      } catch {
+        // Abaikan error network agar tidak mengganggu UX publik
+      }
+    }
+
+    if ('requestIdleCallback' in window) {
+      ;(window as any).requestIdleCallback(send, { timeout: 2000 })
+    } else {
+      setTimeout(send, 350)
+    }
+  } catch {
+    // Abaikan error storage di mode privat browser
+  }
+}
+
+router.afterEach((to) => {
+  trackPublicPageVisit(to.path)
+})
+
 export default router

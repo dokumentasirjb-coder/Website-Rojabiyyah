@@ -8,6 +8,7 @@ use App\Services\ArticleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
 class ArticleController extends Controller
@@ -35,15 +36,24 @@ class ArticleController extends Controller
     /**
      * Ambil detail lengkap artikel berdasarkan slug beserta 3 artikel terkait.
      */
-    public function show(string $slug): JsonResponse
+    public function show(Request $request, string $slug): JsonResponse
     {
         $article = $this->articleService->getBySlug($slug);
 
-        // Naikkan view count artikel secara aman (cek ketersediaan kolom views / view_count)
-        if (Schema::hasColumn('articles', 'views')) {
-            $article->increment('views');
-        } elseif (Schema::hasColumn('articles', 'view_count')) {
-            $this->articleService->incrementViews($article);
+        // Naikkan view count artikel maksimal 1x per hari per pengunjung (abaikan admin login)
+        if (! $request->bearerToken()) {
+            $viewKey = 'article_viewed_' . $article->id . '_' . hash(
+                'sha256',
+                ($request->ip() ?? '') . '|' . ($request->userAgent() ?? '') . '|' . now()->toDateString()
+            );
+
+            if (Cache::add($viewKey, true, now()->endOfDay())) {
+                if (Schema::hasColumn('articles', 'views')) {
+                    $article->increment('views');
+                } elseif (Schema::hasColumn('articles', 'view_count')) {
+                    $this->articleService->incrementViews($article);
+                }
+            }
         }
 
         // Ambil 3 artikel terkait dari kategori yang sama

@@ -111,8 +111,40 @@ function getGuideWhatsAppUrl(item: GuideInfoItem) {
 
 function getWhatsAppUrl(item: TabarukanItem) {
   const phone = (item.contact_wa || '6281234567890').replace(/[^0-9]/g, '')
-  const text = encodeURIComponent(`Assalamu'alaikum Panitia Rojabiyyah, saya ingin menanyakan pemesanan tabarukan: "${item.title}". Mohon informasi ketersediaan. Terima kasih.`)
+  const text = encodeURIComponent(`Assalamu'alaikum Wr. Wb. Panitia Rojabiyyah & Haul Abah Ke-5, saya bermaksud menanyakan informasi bagaimana cara berpartisipasi / ikut serta dalam program "${item.title}". Mohon arahan dan penjelasannya. Terima kasih.`)
   return `https://wa.me/${phone}?text=${text}`
+}
+
+async function downloadFlyerImage(imageUrl?: string, title?: string) {
+  if (!imageUrl) return
+  const safeBase = (title || 'flyer-rojabiyyah')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'flyer-rojabiyyah'
+
+  try {
+    const response = await fetch(imageUrl)
+    if (!response.ok) throw new Error('Fetch failed')
+    const blob = await response.blob()
+    const ext = blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : 'jpg'
+    const blobUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.download = `${safeBase}.${ext}`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1500)
+  } catch {
+    const link = document.createElement('a')
+    link.href = imageUrl
+    link.download = `${safeBase}.jpg`
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
 }
 
 function getCPWhatsAppUrl(cp: SecretariatContact) {
@@ -312,8 +344,8 @@ onMounted(() => {
                 </div>
               </div>
 
-              <!-- Tombol Hubungi Narahubung via WA -->
-              <div class="pt-5 mt-5 border-t border-slate-100">
+              <!-- Tombol Hubungi Narahubung via WA & Unduh Flyer -->
+              <div class="pt-5 mt-5 border-t border-slate-100 space-y-2">
                 <a
                   :href="getGuideWhatsAppUrl(guide)"
                   target="_blank"
@@ -323,6 +355,19 @@ onMounted(() => {
                   <MessageCircle class="w-4 h-4 text-[#008f8a] group-hover:text-white transition-colors" />
                   <span>Tanya Info via WhatsApp</span>
                 </a>
+                <button
+                  v-if="guide.image_url"
+                  type="button"
+                  @click="downloadFlyerImage(guide.image_url, guide.title)"
+                  class="w-full py-2 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#008f8a] border border-emerald-200/70 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span>Unduh Gambar / Flyer</span>
+                </button>
               </div>
             </div>
           </div>
@@ -391,13 +436,29 @@ onMounted(() => {
                   </p>
                 </div>
 
-                <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
-                  <span class="text-xs font-bold text-[#008f8a]">
+                <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-[#008f8a] truncate">
                     {{ item.price_info || 'Infaq Tabarukan' }}
                   </span>
-                  <span class="text-[11px] text-slate-400 group-hover:text-[#008f8a] font-medium flex items-center gap-1">
-                    Detail <span class="text-xs">&rarr;</span>
-                  </span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button
+                      v-if="item.image_url"
+                      type="button"
+                      @click.stop="downloadFlyerImage(item.image_url, item.title)"
+                      title="Unduh Gambar / Flyer"
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#008f8a] text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      <svg viewBox="0 0 24 24" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                      </svg>
+                      <span>Unduh</span>
+                    </button>
+                    <span class="text-[11px] text-slate-400 group-hover:text-[#008f8a] font-medium flex items-center gap-1">
+                      Detail <span class="text-xs">&rarr;</span>
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -752,8 +813,21 @@ onMounted(() => {
                 class="w-full py-3 px-4 rounded-xl bg-[#008f8a] hover:bg-[#007a75] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
               >
                 <MessageCircle class="w-4 h-4" />
-                <span>Pesan Tabarukan via WhatsApp</span>
+                <span>Tanya Cara Berpartisipasi</span>
               </a>
+              <button
+                v-if="activeModalItem.image_url"
+                type="button"
+                @click="downloadFlyerImage(activeModalItem.image_url, activeModalItem.title)"
+                class="w-full py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#008f8a] border border-emerald-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>Unduh Gambar / Flyer</span>
+              </button>
               <button
                 type="button"
                 @click="closeDetailModal"

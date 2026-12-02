@@ -5,6 +5,7 @@ import { useNewsStore } from '@/stores/newsStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import Navbar from '@/components/Navbar.vue'
 import BerandaSection from '@/views/sections/BerandaSection.vue'
+import LiveStreamSection from '@/views/sections/LiveStreamSection.vue'
 import TentangSection from '@/views/sections/TentangSection.vue'
 import AgendaSection from '@/views/sections/AgendaSection.vue'
 import QuotesSection from '@/views/sections/QuotesSection.vue'
@@ -94,6 +95,9 @@ onUnmounted(() => {
       <section id="beranda" class="scroll-mt-20">
         <BerandaSection @scroll-to="scrollToSection" />
       </section>
+
+      <!-- 1.5. Live Streaming Acara (Lite-Embed YouTube) -->
+      <LiveStreamSection />
 
       <!-- 2. Tentang -->
       <section id="tentang" v-reveal class="scroll-mt-20">

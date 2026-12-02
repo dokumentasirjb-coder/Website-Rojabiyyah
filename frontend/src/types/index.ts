@@ -246,4 +246,7 @@ export interface SiteSettings {
   quotes_bg_color?: string
   quotes_text_color?: string
   quotes_items_json?: QuoteItem[]
+  live_stream_enabled?: boolean
+  live_stream_url?: string
+  live_stream_title?: string
 }
